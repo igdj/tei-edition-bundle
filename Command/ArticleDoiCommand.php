@@ -12,15 +12,10 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 
 use Symfony\Component\Filesystem\Filesystem;
-use Symfony\Component\Filesystem\Exception\IOExceptionInterface;
 
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouterInterface;
-
-use Symfony\Component\Serializer\Serializer;
-use Symfony\Component\Serializer\Encoder\JsonEncoder;
-use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
 
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -47,6 +42,7 @@ extends BaseCommand
     protected $baseUrl;
     protected $user;
     protected $password;
+    protected $scheme;
 
     public function __construct(EntityManagerInterface $em,
                                 KernelInterface $kernel,
@@ -72,6 +68,12 @@ extends BaseCommand
         $this->baseUrl = $params->get('app.datacite.url');
         $this->user = $params->get('app.datacite.user');
         $this->password = $params->get('app.datacite.password');
+        try {
+            $this->scheme = $params->get('app.datacite.scheme');
+        }
+        catch (\Exception $e) {
+            $this->scheme = null;
+        }
     }
 
     protected function configure()
@@ -364,11 +366,11 @@ extends BaseCommand
            $root->addChild('resourceType', 'Article', [ 'resourceTypeGeneral' => 'Text' ]);
         }
 
-        /*
-        // if you want to force https:// with UrlGeneratorInterface::ABSOLUTE_URL
-        $context = $this->router->getContext();
-        $context->setScheme('https');
-        */
+        if (!empty($this->scheme)) {
+            // if you want to force https:// with UrlGeneratorInterface::ABSOLUTE_URL
+            $context = $this->router->getContext();
+            $context->setScheme($this->scheme);
+        }
 
         $url = $this->adjustUrlProduction($this->router->generate($routeName, [
                 $routeKey => $routeValue,
