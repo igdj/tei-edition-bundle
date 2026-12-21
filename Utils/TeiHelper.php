@@ -902,7 +902,7 @@ class TeiHelper
 
         $additional = [];
         try {
-            $reader->XML($input);
+            $reader->xml(CollectingReader::adjustXml($input));
             $output = $reader->parse();
 
             foreach ($output as $entity) {
@@ -910,7 +910,7 @@ class TeiHelper
                     ? 'corresp' : 'ref';
 
                 if (empty($entity['attributes'][$attribute])) {
-                  continue;
+                    continue;
                 }
 
                 $uri = trim($entity['attributes'][$attribute]);
@@ -933,7 +933,7 @@ class TeiHelper
                         }
                         break;
 
-                      case '{http://www.tei-c.org/ns/1.0}persName':
+                    case '{http://www.tei-c.org/ns/1.0}persName':
                         $type = 'person';
                         if (preg_match('/^https?'
                                        . preg_quote('://d-nb.info/gnd/', '/')
@@ -956,7 +956,7 @@ class TeiHelper
                         }
                         break;
 
-                      case '{http://www.tei-c.org/ns/1.0}orgName':
+                    case '{http://www.tei-c.org/ns/1.0}orgName':
                         $type = 'organization';
                         if (preg_match('/^https?'
                                        . preg_quote('://d-nb.info/gnd/', '/')
@@ -970,7 +970,7 @@ class TeiHelper
                         }
                         break;
 
-                      case '{http://www.tei-c.org/ns/1.0}date':
+                    case '{http://www.tei-c.org/ns/1.0}date':
                         $type = 'event';
                         if (preg_match('/^https?'
                                        . preg_quote('://d-nb.info/gnd/', '/')
@@ -984,7 +984,7 @@ class TeiHelper
                         }
                         break;
 
-                      default:
+                    default:
                         unset($uri);
                 }
 
@@ -1081,17 +1081,19 @@ class TeiHelper
     }
 }
 
-/**
- * We need two different implementations due to changed
- * method signature in PHP 8
- * All shared code is in the abstract imtermediary class
- */
-abstract class CollectingReaderShared
-extends \Sabre\Xml\Reader
+class CollectingReader extends \Sabre\Xml\Reader
 {
+    public static function adjustXml($source)
+    {
+        // hack for <?xml-model href="http://www.deutschestextarchiv.de/basisformat_ohne_header.rng"
+        // type="application/xml"
+        // schematypens="http://relaxng.org/ns/structure/1.0"?\>
+        return preg_replace('/<\?xml\-model [\s\S\n]*?\?>/', '', $source);
+    }
+
     protected $collected;
 
-    function parse() : array
+    public function parse(): array
     {
         $this->collected = [];
         parent::parse();
@@ -1099,12 +1101,12 @@ extends \Sabre\Xml\Reader
         return $this->collected;
     }
 
-    function collect($output)
+    public function collect($output)
     {
         $this->collected[] = $output;
     }
 
-    static function collectElement(CollectingReader $reader)
+    public static function collectElement(CollectingReader $reader)
     {
         $name = $reader->getClark();
 
@@ -1138,43 +1140,6 @@ extends \Sabre\Xml\Reader
 
                 // continue
                 $reader->next();
-        }
-    }
-}
-
-if (\PHP_VERSION_ID >= 80000) {
-    class CollectingReader extends CollectingReaderShared
-    {
-        /**
-         * In PHP 8 this method is now static,
-         * but can still be called on an XMLReader instance.
-         * https://www.php.net/manual/en/xmlreader.xml.php
-         */
-        public static function XML($source, $encoding = null, $options = 0)
-        {
-            // hack for <?xml-model href="http://www.deutschestextarchiv.de/basisformat_ohne_header.rng"
-            // type="application/xml"
-            // schematypens="http://relaxng.org/ns/structure/1.0"?\>
-            $source = preg_replace('/<\?xml\-model [\s\S\n]*?\?>/', '', $source);
-
-            parent::XML($source, $encoding, $options);
-        }
-    }
-}
-else {
-    class CollectingReader extends CollectingReaderShared
-    {
-        /**
-         * Non-static signature before PHP 8
-         */
-        public function XML($source, $encoding = null, $options = 0)
-        {
-            // hack for <?xml-model href="http://www.deutschestextarchiv.de/basisformat_ohne_header.rng"
-            // type="application/xml"
-            // schematypens="http://relaxng.org/ns/structure/1.0"?\>
-            $source = preg_replace('/<\?xml\-model [\s\S\n]*?\?>/', '', $source);
-
-            parent::XML($source, $encoding, $options);
         }
     }
 }
